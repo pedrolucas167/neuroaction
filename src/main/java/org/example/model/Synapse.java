@@ -181,6 +181,17 @@ public class Synapse {
     }
 
     // ================================================================
+    // Weight modulation (used by AI service)
+    // ================================================================
+
+    /**
+     * Multiply synaptic weight by a factor, clamped to [W_MIN, W_MAX].
+     */
+    public void modulateWeight(double factor) {
+        weight = Math.max(W_MIN, Math.min(W_MAX, weight * factor));
+    }
+
+    // ================================================================
     // Getters
     // ================================================================
 

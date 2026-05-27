@@ -122,6 +122,20 @@ public class NeuralNetworkService {
         }
     }
 
+    public void modulateSynapticWeights(String target, double factor) {
+        if (neuralNetwork == null) return;
+        for (var synapse : neuralNetwork.getSynapses()) {
+            boolean match = switch (target.toLowerCase()) {
+                case "excitatory" -> synapse.getSynapseType() == org.example.model.Synapse.SynapseType.EXCITATORY;
+                case "inhibitory" -> synapse.getSynapseType() == org.example.model.Synapse.SynapseType.INHIBITORY;
+                default -> true;
+            };
+            if (match) {
+                synapse.modulateWeight(factor);
+            }
+        }
+    }
+
     public void stimulateNetwork(String prompt) {
         if (neuralNetwork == null) return;
         List<Neuron> neurons = neuralNetwork.getNeurons();

@@ -1,11 +1,13 @@
 package org.example.controller;
 
 import org.example.model.Neuron;
+import org.example.service.AIBrainService;
 import org.example.service.NeuralNetworkService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/brain")
@@ -13,10 +15,12 @@ import java.util.List;
 public class BrainController {
 
     private final NeuralNetworkService neuralNetworkService;
+    private final AIBrainService aiBrainService;
 
     @Autowired
-    public BrainController(NeuralNetworkService neuralNetworkService) {
+    public BrainController(NeuralNetworkService neuralNetworkService, AIBrainService aiBrainService) {
         this.neuralNetworkService = neuralNetworkService;
+        this.aiBrainService = aiBrainService;
     }
 
     @GetMapping("/state")
@@ -44,5 +48,28 @@ public class BrainController {
         // 3. Infer the resulting mental state
         String newThought = neuralNetworkService.inferThought();
         return new ThoughtResponse(newThought);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // AI Brain Endpoints
+    // ════════════════════════════════════════════════════════════
+
+    @GetMapping("/ai/status")
+    public Map<String, Object> getAIStatus() {
+        return Map.of(
+                "enabled", aiBrainService.isEnabled(),
+                "model", aiBrainService.getModel()
+        );
+    }
+
+    @GetMapping("/ai/log")
+    public List<String> getAILog() {
+        return aiBrainService.getAILog();
+    }
+
+    @PostMapping("/ai/analyze")
+    public Map<String, String> forceAnalysis() {
+        String result = aiBrainService.forceAnalysis();
+        return Map.of("result", result);
     }
 }

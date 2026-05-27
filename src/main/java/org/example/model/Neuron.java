@@ -53,7 +53,7 @@ public class Neuron {
 
     // ── Neuron properties ───────────────────────────────────────
     private final double restingPotential;
-    private final double threshold;
+    private double threshold;
     private boolean fired;
     private double lastSpikeTime;
     private double timeSinceLastSpike;
@@ -63,6 +63,9 @@ public class Neuron {
     // ── Stochastic background current ───────────────────────────
     private final java.util.Random rng = new java.util.Random();
     private static final double NOISE_AMPLITUDE = 1.5;  // µA/cm²
+
+    // ── AI-injected sustained current ─────────────────────────────
+    private double injectedCurrent = 0.0;  // µA/cm² (set by AI service)
 
     // ── Neuron type (Dale's principle) ──────────────────────────
     public enum NeuronType {
@@ -162,10 +165,10 @@ public class Neuron {
     // ODE system derivatives
     // ================================================================
 
-    /** dV/dt = (1/C_m)·(−I_Na − I_K − I_L + I_syn − w + noise) */
+    /** dV/dt = (1/C_m)·(−I_Na − I_K − I_L + I_syn − w + noise + I_inject) */
     private double dvdt(double v, double mG, double hG, double nG,
                         double iSyn, double wA, double noise) {
-        return (1.0 / C_M) * (-iNa(v, mG, hG) - iK(v, nG) - iL(v) + iSyn - wA + noise);
+        return (1.0 / C_M) * (-iNa(v, mG, hG) - iK(v, nG) - iL(v) + iSyn - wA + noise + injectedCurrent);
     }
 
     /** dm/dt = α_m·(1−m) − β_m·m */
@@ -305,5 +308,17 @@ public class Neuron {
 
     public void setMembranePotential(double membranePotential) {
         this.membranePotential = membranePotential;
+    }
+
+    public void adjustThreshold(double delta) {
+        this.threshold = Math.max(-70.0, Math.min(-40.0, this.threshold + delta));
+    }
+
+    public void setInjectedCurrent(double current) {
+        this.injectedCurrent = current;
+    }
+
+    public double getInjectedCurrent() {
+        return injectedCurrent;
     }
 }
