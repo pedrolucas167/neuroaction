@@ -55,7 +55,8 @@ Retorna o estado atual de todos os neurônios da rede neural.
 | `membranePotential` | `double`  | Potencial de membrana atual (mV). Varia de ~-77 a ~+40 durante spike     |
 | `threshold`         | `double`  | Limiar nominal de disparo (mV). ~-55 mV                                  |
 | `restingPotential`  | `double`  | Potencial de repouso (mV). ~-65 mV                                       |
-| `fired`             | `boolean` | `true` se o neurônio disparou um potencial de ação neste timestep         |
+| `fired`             | `boolean` | `true` durante todo o potencial de ação (nível; uso visual)                |
+| `spikedThisStep`    | `boolean` | `true` só no passo em que o spike começou (evento; uso da rede/STDP)       |
 | `lastSpikeTime`     | `double`  | Tempo da simulação do último spike (ms)                                   |
 | `timeSinceLastSpike`| `double`  | Tempo decorrido desde o último spike (ms)                                 |
 | `type`              | `string`  | `"EXCITATORY"` (80%) ou `"INHIBITORY"` (20%)                             |
@@ -77,6 +78,37 @@ curl -X GET http://localhost:8080/brain/state
 | `fired == true`                  | 🔴 Vermelho | 1.3×   |
 | `membranePotential > -60`        | 🟡 Amarelo  | 1.1×   |
 | `membranePotential <= -60`       | 🟢 Verde    | 1.0×   |
+
+---
+
+### GET `/brain/thought`
+
+Retorna o estado mental inferido da fração de neurônios em spike.
+
+```json
+{ "thought": "calmo" }
+```
+
+### POST `/brain/thought`
+
+Aplica um estímulo externo correspondente ao estado mental pedido, avança a
+simulação e retorna o novo estado inferido, no mesmo formato do GET.
+
+#### Request Body
+
+```json
+{ "thought": "alerta" }
+```
+
+| Campo     | Tipo     | Descrição                                                                 |
+|-----------|----------|---------------------------------------------------------------------------|
+| `thought` | `string` | Estado desejado (ex.: `"calmo"`, `"alerta"`). O nome antigo `prompt` continua aceito como alias. |
+
+```bash
+curl -X POST http://localhost:8080/brain/thought \
+  -H 'Content-Type: application/json' \
+  -d '{"thought":"alerta"}'
+```
 
 ---
 
