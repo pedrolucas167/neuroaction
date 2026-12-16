@@ -55,6 +55,7 @@ public class Neuron {
     private final double restingPotential;
     private final double threshold;
     private boolean fired;
+    private boolean spikedThisStep;
     private double lastSpikeTime;
     private double timeSinceLastSpike;
     private boolean inSpike;
@@ -85,6 +86,7 @@ public class Neuron {
         this.type = type;
         this.membranePotential = restingPotential;
         this.fired = false;
+        this.spikedThisStep = false;
         this.lastSpikeTime = -1000.0;
         this.timeSinceLastSpike = 1000.0;
         this.inSpike = false;
@@ -265,9 +267,16 @@ public class Neuron {
 
         // ── Spike detection ──
         // A spike is detected when V crosses 0 mV upward (action potential peak).
+        // `fired` is a LEVEL: it stays true for the whole action potential
+        // (until V falls below -10 mV) and drives the visual state / API.
+        // `spikedThisStep` is an EVENT: true only on the single step where
+        // the upward crossing happens. Synapses and STDP must react to the
+        // event, otherwise one spike is counted dozens of times.
         timeSinceLastSpike += dt;
+        spikedThisStep = false;
         if (!inSpike && membranePotential >= 0.0) {
             fired = true;
+            spikedThisStep = true;
             inSpike = true;
             lastSpikeTime = globalTime;
             timeSinceLastSpike = 0.0;
@@ -295,6 +304,8 @@ public class Neuron {
     public double getThreshold()          { return threshold; }
     public double getRestingPotential()   { return restingPotential; }
     public boolean isFired()              { return fired; }
+    /** True only on the step where the spike started (edge, not level). */
+    public boolean isSpikedThisStep()     { return spikedThisStep; }
     public double getLastSpikeTime()      { return lastSpikeTime; }
     public double getTimeSinceLastSpike() { return timeSinceLastSpike; }
     public NeuronType getType()           { return type; }

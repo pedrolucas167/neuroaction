@@ -59,9 +59,15 @@ public class NeuralNetwork {
             synapse.updateConductance(dt);
         }
 
-        // 3. Process spikes → activate outgoing synapses
+        // 3. Process spikes → activate outgoing synapses.
+        // React to the spike EVENT (isSpikedThisStep), not to the `fired`
+        // level: `fired` stays true for the whole action potential, so
+        // using it here injected conductance once per sub-step per spike.
+        // The event flag is set during integration (step 5 of the previous
+        // call) and cleared on the neuron's next update, so each spike is
+        // delivered exactly once, one sub-step after it starts.
         for (Neuron neuron : neurons) {
-            if (neuron.isFired()) {
+            if (neuron.isSpikedThisStep()) {
                 List<Synapse> outgoing = outgoingSynapses.getOrDefault(
                         neuron.getId(), Collections.emptyList());
                 for (Synapse synapse : outgoing) {
@@ -102,7 +108,9 @@ public class NeuralNetwork {
 
             if (preSpikeTime >= 0 && postSpikeTime >= 0) {
                 double deltaT = Math.abs(postSpikeTime - preSpikeTime);
-                if (deltaT < stdpWindow && (pre.isFired() || post.isFired())) {
+                // STDP is also event-driven: apply once, on the step where
+                    // either side spiked — not on every step of the spike.
+                    if (deltaT < stdpWindow && (pre.isSpikedThisStep() || post.isSpikedThisStep())) {
                     synapse.applySTDP(preSpikeTime, postSpikeTime);
                 }
             }

@@ -1,20 +1,31 @@
 package org.example.controller;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
+/**
+ * Corpo do POST /brain/thought.
+ *
+ * O frontend envia { "thought": "..." } — mesmo nome do endpoint e do campo
+ * da resposta (ThoughtResponse.thought). O nome antigo, "prompt", continua
+ * aceito como alias para não quebrar clientes que já o usavam.
+ */
 public class StimulusRequest {
-    private String prompt;
+
+    @JsonAlias("prompt")
+    private String thought;
 
     public StimulusRequest() {
     }
 
-    public StimulusRequest(String prompt) {
-        this.prompt = prompt;
+    public StimulusRequest(String thought) {
+        this.thought = thought;
     }
 
-    public String getPrompt() {
-        return prompt;
+    public String getThought() {
+        return thought;
     }
 
-    public void setPrompt(String prompt) {
-        this.prompt = prompt;
+    public void setThought(String thought) {
+        this.thought = thought;
     }
 }

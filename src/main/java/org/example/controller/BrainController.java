@@ -33,7 +33,7 @@ public class BrainController {
     @PostMapping("/thought")
     public ThoughtResponse stimulateBrain(@RequestBody StimulusRequest stimulus) {
         // 1. Apply the external stimulus
-        neuralNetworkService.stimulateNetwork(stimulus.getPrompt());
+        neuralNetworkService.stimulateNetwork(stimulus.getThought());
 
         // 2. Run the simulation for a short period to let the stimulus propagate
         //    (e.g., 50 ms, which is a few synaptic cycles)
