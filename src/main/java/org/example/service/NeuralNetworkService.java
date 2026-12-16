@@ -9,6 +9,7 @@ import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Service that initializes and manages the neural network simulation.
@@ -32,6 +33,30 @@ import java.util.Random;
  */
 @Service
 public class NeuralNetworkService {
+
+    /**
+     * Passo de integração (ms). O modelo Hodgkin-Huxley exige
+     * dt <= 0,025 ms; scheduler e estímulo usam este mesmo valor.
+     */
+    public static final double DT_MS = 0.025;
+
+    /**
+     * Sub-passos de propagação após um estímulo: 80 x 0,025 = 2 ms
+     * biológicos, o bastante para os neurônios estimulados dispararem
+     * antes da inferência. Avançar os 50 ms antigos no dt correto
+     * seriam 2.000 sub-passos segurando o lock (segundos de CPU com
+     * ~50 mil sinapses); o restante da propagação fica com o scheduler.
+     */
+    private static final int STIMULUS_PROPAGATION_STEPS = 80;
+
+    /**
+     * Serializa todo o acesso à rede: scheduler, GET /state,
+     * GET /thought e POST /thought rodam em threads diferentes sobre
+     * o mesmo estado mutável. Um lock simples basta nesta escala e
+     * mantém cada operação (tick, snapshot, estímulo+inferência)
+     * atômica em relação às outras.
+     */
+    private final ReentrantLock networkLock = new ReentrantLock();
 
     private NeuralNetwork neuralNetwork;
 
@@ -88,19 +113,77 @@ public class NeuralNetworkService {
     }
 
     public void updateNetwork(double dt) {
-        if (neuralNetwork != null) {
-            neuralNetwork.step(dt);
+        networkLock.lock();
+        try {
+            if (neuralNetwork != null) {
+                neuralNetwork.step(dt);
+            }
+        } finally {
+            networkLock.unlock();
         }
     }
 
-    public List<Neuron> getNetworkState() {
-        if (neuralNetwork != null) {
-            return neuralNetwork.getNeurons();
+    /** Avança vários sub-passos de DT_MS sob uma única aquisição do lock (um tick do scheduler). */
+    public void advanceSteps(int steps) {
+        networkLock.lock();
+        try {
+            if (neuralNetwork != null) {
+                for (int i = 0; i < steps; i++) {
+                    neuralNetwork.step(DT_MS);
+                }
+            }
+        } finally {
+            networkLock.unlock();
         }
-        return new ArrayList<>();
+    }
+
+    /** Snapshot consistente da rede, copiado sob o lock. */
+    public List<NeuronState> getNetworkState() {
+        networkLock.lock();
+        try {
+            if (neuralNetwork == null) {
+                return new ArrayList<>();
+            }
+            List<NeuronState> snapshot = new ArrayList<>(neuralNetwork.getNeurons().size());
+            for (Neuron neuron : neuralNetwork.getNeurons()) {
+                snapshot.add(NeuronState.from(neuron));
+            }
+            return snapshot;
+        } finally {
+            networkLock.unlock();
+        }
     }
 
     public String inferThought() {
+        networkLock.lock();
+        try {
+            return inferThoughtLocked();
+        } finally {
+            networkLock.unlock();
+        }
+    }
+
+    /**
+     * Estímulo + propagação curta + inferência, atomicamente e com o
+     * dt correto do modelo. Substitui o avanço de 50 passos de 1 ms
+     * que o controller fazia (dt 40x maior que o permitido).
+     */
+    public String stimulateAndInferThought(String thought) {
+        networkLock.lock();
+        try {
+            stimulateNetworkLocked(thought);
+            if (neuralNetwork != null) {
+                for (int i = 0; i < STIMULUS_PROPAGATION_STEPS; i++) {
+                    neuralNetwork.step(DT_MS);
+                }
+            }
+            return inferThoughtLocked();
+        } finally {
+            networkLock.unlock();
+        }
+    }
+
+    private String inferThoughtLocked() {
         if (neuralNetwork == null) {
             return "Neural network not initialized.";
         }
@@ -123,6 +206,15 @@ public class NeuralNetworkService {
     }
 
     public void stimulateNetwork(String prompt) {
+        networkLock.lock();
+        try {
+            stimulateNetworkLocked(prompt);
+        } finally {
+            networkLock.unlock();
+        }
+    }
+
+    private void stimulateNetworkLocked(String prompt) {
         if (neuralNetwork == null) return;
         List<Neuron> neurons = neuralNetwork.getNeurons();
         Random rng = new Random();
